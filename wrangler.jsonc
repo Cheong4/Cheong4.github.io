@@ -1,0 +1,55 @@
+// Cloudflare Worker 설정. 배포 방법은 DEPLOY.md 참고.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cheonga-site",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+
+  // 저장소 루트의 HTML/CSS/JS 를 정적 파일로 그대로 올린다 (요청 무제한·무료).
+  // 제외할 파일은 .assetsignore 에 적는다.
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    // 아래 경로는 정적 파일보다 Worker 가 먼저 처리한다 (DB 에서 읽거나 로그인 확인).
+    "run_worker_first": [
+      "/api/*",
+      "/admin",
+      "/admin/*",
+      "/uploads/*",
+      "/data.json",
+      "/ranking.json",
+      "/posts/*",
+      "/news/*"
+    ]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cheonga",
+      // `npx wrangler d1 create cheonga` 결과로 나온 database_id 로 바꾼다.
+      "database_id": "040cd115-3b23-4c76-8ed6-863eeed7a875",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "r2_buckets": [
+    { "binding": "UPLOADS", "bucket_name": "cheonga-uploads" }
+  ],
+
+  // 매일 03:17 UTC (12:17 KST) CTFtime 순위 갱신
+  "triggers": { "crons": ["17 3 * * *"] },
+
+  // BOOTSTRAP_ADMINS(처음 관리자 이메일)는 저장소가 공개라 여기 적지 않고 secret 으로 넣는다:
+  //   npx wrangler secret put BOOTSTRAP_ADMINS
+  "vars": {
+    // Zero Trust 팀 도메인, 예: "cheonga.cloudflareaccess.com"
+    "ACCESS_TEAM_DOMAIN": "morning-forest-3909.cloudflareaccess.com",
+    // Access 애플리케이션의 Application Audience (AUD) Tag
+    "ACCESS_AUD": "746c8ebb24df9e5ec97d79307a8f6db1bb9257316d9e0f3f48ca753e0c86f104",
+    "CTFTIME_TEAM_ID": "414320"
+  },
+
+  "observability": { "enabled": true }
+}

@@ -15,7 +15,7 @@ fetch("data.json")
   .catch((e) => {
     document.body.insertAdjacentHTML(
       "afterbegin",
-      `<pre style="color:#ff6b6b;padding:20px">data.json 을 불러오지 못했습니다.\n로컬에서는 'python -m http.server' 로 실행하세요.\n${esc(e.message)}</pre>`
+      `<pre class="loaderr">data.json 을 불러오지 못했습니다.\n로컬에서는 'python -m http.server' 로 실행하세요.\n${esc(e.message)}</pre>`
     );
   });
 

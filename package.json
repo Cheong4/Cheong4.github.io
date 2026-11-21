@@ -1,0 +1,27 @@
+{
+  "name": "cheonga-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "dev:node": "node scripts/dev-node.mjs",
+    "deploy": "wrangler deploy",
+    "seed:sql": "node scripts/build-seed.mjs",
+    "db:migrate:local": "wrangler d1 migrations apply cheonga --local",
+    "db:seed:local": "node scripts/build-seed.mjs && wrangler d1 execute cheonga --local --file seed/seed.sql",
+    "db:migrate:remote": "wrangler d1 migrations apply cheonga --remote",
+    "db:seed:remote": "node scripts/build-seed.mjs && wrangler d1 execute cheonga --remote --file seed/seed.sql",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "hono": "^4.13.19",
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "wrangler": "^4.166.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261119.1": true,
+    "esbuild@0.28.2": true
+  }
+}
