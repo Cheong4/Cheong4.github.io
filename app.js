@@ -217,7 +217,7 @@ function typeWriter(text, el, i = 0) {
 }
 
 /* ---------- CTFtime 랭킹 → 통계 카드 (ranking.json) ---------- */
-// ranking.json 은 GitHub Actions(.github/workflows/update-ctftime.yml)가 매일 CTFtime 에서 받아 갱신합니다.
+// ranking.json 은 Worker 의 예약 작업(worker/ctftime.js)이 매일 CTFtime 에서 받아 DB 에 갱신합니다.
 function loadRanking() {
   fetch("ranking.json", { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : Promise.reject()))

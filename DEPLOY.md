@@ -111,10 +111,15 @@ npm run deploy
 
 ## 9. 마무리 (전환 후)
 
-- `wrangler.jsonc` 의 `"workers_dev": false` 로 바꿔 workers.dev 주소를 닫기 (관리 API 는 어차피 토큰 없이는 401)
+완료:
+- `wrangler.jsonc` 의 `"workers_dev": false` 로 workers.dev 주소를 닫음
+- GitHub Actions 의 `update-ctftime.yml`, `build-index.yml` 삭제 (순위·글은 이제 Worker 와 D1 이 관리)
+- GitHub Pages(`cheong4.github.io`)로 들어오면 `gh-redirect.js` 가 같은 경로의 `cheong4.com` 으로 보냄
+  (저장소 루트가 Cloudflare 정적 파일이기도 해서 `index.html` 을 바꾸지 않고 스크립트로 처리)
+
+남은 것 (대시보드):
 - WAF → Rate limiting rules (무료 1개): `/api/admin` 경로에 IP 당 요청 수 제한
-- GitHub Actions 의 `update-ctftime.yml`, `build-index.yml` 끄기 (순위·글은 이제 Worker 와 D1 이 관리)
-- 새 도메인이 안정되면 GitHub Pages 의 `index.html` 을 새 도메인으로 이동시키는 페이지로 교체
+- ./team 에 관리자를 등록한 뒤 `npx wrangler secret delete BOOTSTRAP_ADMINS`
 - 자동 배포를 원하면: Workers & Pages → `cheonga-site` → Settings → Builds → GitHub 저장소 연결 (Deploy command: `npx wrangler deploy`)
 
 ## 개발

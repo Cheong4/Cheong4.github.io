@@ -1,5 +1,5 @@
 // CTFtime 팀 순위를 받아 기존 ranking.json 과 같은 모양으로 D1(kv: ranking)에 저장한다.
-// 기존 .github/workflows/update-ctftime.yml 을 대체한다.
+// 예전 GitHub Actions 워크플로(update-ctftime.yml, 삭제됨)를 대체한다.
 
 export function toRanking(team, teamId, today = new Date()) {
   let ratings = team.rating || {};

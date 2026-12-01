@@ -4,7 +4,7 @@
   "name": "cheonga-site",
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
-  "workers_dev": true,
+  "workers_dev": false,
 
   // 저장소 루트의 HTML/CSS/JS 를 정적 파일로 그대로 올린다 (요청 무제한·무료).
   // 제외할 파일은 .assetsignore 에 적는다.
