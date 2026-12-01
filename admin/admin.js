@@ -248,6 +248,12 @@ async function showEditor(kind, id) {
     const url = await uploadVideo();
     if (url) insertMedia("동영상 설명", url);
   });
+  const addYoutube = guard(async () => {
+    const url = (prompt("유튜브 주소를 붙여 넣으세요\n(예: https://youtu.be/…, https://www.youtube.com/watch?v=…, 쇼츠 주소, 시작 시각 t=90 도 됨)") || "").trim();
+    if (!url) return;
+    if (!youtube(url)) throw new Error("유튜브 영상 주소가 아닙니다");
+    insertMedia("유튜브 동영상 설명", url);
+  });
   f.body.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (!ro) save(); }
   });
@@ -273,7 +279,8 @@ async function showEditor(kind, id) {
       el("label", { class: "check" }, f.draft, "임시 저장 (공개 목록에 안 보임)"),
       el("div", { class: "bar" }, el("span", { class: "muted small" }, "본문 (마크다운) · Ctrl+S 저장"), el("span", { class: "grow" }),
         ro ? null : btn("이미지 올리기", addImage, "small"),
-        ro ? null : btn("동영상 올리기", addVideo, "small")),
+        ro ? null : btn("동영상 올리기", addVideo, "small"),
+        ro ? null : btn("유튜브 넣기", addYoutube, "small")),
       el("div", { class: "editor" }, f.body, preview),
       el("div", { class: "actions" },
         ro ? null : btn(isNew ? "만들기" : "저장", save, "primary"),

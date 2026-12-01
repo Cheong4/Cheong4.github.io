@@ -9,6 +9,37 @@ const isSafeUrl = (u) => {
   return !m || /^(https?|mailto)$/i.test(m[1]);
 };
 
+/* 유튜브 주소 → 글 안에서 바로 재생되는 재생기.
+   youtube.com/watch?v=ID, youtu.be/ID, youtube.com/shorts/ID, /embed/ID, /live/ID 와 시작 시각(t=90, t=1m30s)을 알아본다.
+   영상 ID(11자)만 꺼내 주소를 새로 만들기 때문에 다른 값이 재생기 주소로 섞여 들어가지 않는다.
+   label 없이 부르면 유튜브 주소인지 여부만 돌려준다. (u 는 이미 HTML 이스케이프된 문자열) */
+function youtube(u, label) {
+  let url;
+  try {
+    url = new URL(u.replace(/&amp;/g, "&"));
+  } catch {
+    return "";
+  }
+  const host = url.hostname.replace(/^(www\.|m\.|music\.)/, "");
+  let id = "";
+  let shorts = false;
+  if (host === "youtu.be") id = url.pathname.slice(1);
+  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+    const m = /^\/(shorts|embed|live|v)\/([^/]+)/.exec(url.pathname);
+    if (m) { id = m[2]; shorts = m[1] === "shorts"; }
+    else if (url.pathname === "/watch") id = url.searchParams.get("v") || "";
+  }
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return "";
+  if (label === undefined) return "yes";
+  const t = url.searchParams.get("t") || url.searchParams.get("start") || "";
+  const tm = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(t);
+  const start = tm ? (+tm[1] || 0) * 3600 + (+tm[2] || 0) * 60 + (+tm[3] || 0) : 0;
+  const src = `https://www.youtube-nocookie.com/embed/${id}?rel=0${start ? "&amp;start=" + start : ""}`;
+  return `<span class="yt${shorts ? " shorts" : ""}"><iframe src="${src}" title="${label || "YouTube 동영상"}" loading="lazy" ` +
+    `allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" ` +
+    `referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></span>`;
+}
+
 function inline(s) {
   const codes = [];
   s = s.replace(/`([^`]+)`/g, (_, c) => {
@@ -16,9 +47,10 @@ function inline(s) {
     return "\u0000" + (codes.length - 1) + "\u0000";
   });
   s = esc(s);
-  // ![설명](주소) : 주소가 .mp4 / .webm 이면 동영상, 아니면 이미지
+  // ![설명](주소) : 유튜브 주소면 유튜브 재생기, .mp4 / .webm 이면 동영상, 아니면 이미지
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, a, u) =>
     !isSafeUrl(u) ? a
+      : youtube(u) ? youtube(u, a)
       : /\.(mp4|webm)(?:[?#]|$)/i.test(u)
       ? `<video src="${u}" controls preload="metadata" playsinline title="${a}">${a || "동영상"} <a href="${u}">(파일 열기)</a></video>`
       : `<img src="${u}" alt="${a}" loading="lazy">`

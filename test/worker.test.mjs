@@ -215,6 +215,24 @@ test("마크다운: .mp4/.webm 은 동영상, 그 외는 이미지로 표시", (
   assert.doesNotMatch(md("![x](javascript:alert(1).mp4)"), /<video|<img/);
 });
 
+test("마크다운: 유튜브 주소는 글 안 재생기(youtube-nocookie)로 표시", () => {
+  const src = readFileSync(join(ROOT, "posts.js"), "utf8");
+  const md = new Function("document", src + "\nreturn md;")({ querySelector: () => null, body: { dataset: {} } });
+  const embed = (u) => (/<iframe src="([^"]+)"/.exec(md(`![데모](${u})`)) || [])[1];
+  const base = "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0";
+  assert.equal(embed("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), base);
+  assert.equal(embed("https://youtu.be/dQw4w9WgXcQ?si=abc&t=90"), base + "&amp;start=90");
+  assert.equal(embed("https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s"), base + "&amp;start=90");
+  assert.equal(embed("https://youtube.com/shorts/dQw4w9WgXcQ"), base);
+  assert.match(md("![s](https://youtube.com/shorts/dQw4w9WgXcQ)"), /class="yt shorts"/);
+  // 영상 ID 가 아니거나 다른 사이트면 재생기를 만들지 않는다
+  assert.equal(embed("https://www.youtube.com/watch?v=x%22onload%3D"), undefined);
+  assert.equal(embed("https://evil.test/watch?v=dQw4w9WgXcQ"), undefined);
+  assert.equal(embed("https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ"), undefined);
+  // 일반 링크 [글](유튜브) 는 링크 그대로
+  assert.match(md("[보기](https://youtu.be/dQw4w9WgXcQ)"), /<a href="https:\/\/youtu.be\/dQw4w9WgXcQ"/);
+});
+
 test("정적 파일: 소스 코드·설정은 노출되지 않는다", async () => {
   const { base } = setup();
   for (const p of ["/package.json", "/wrangler.jsonc", "/worker/index.js", "/.dev.vars", "/migrations/0001_init.sql"]) {
