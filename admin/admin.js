@@ -254,7 +254,10 @@ async function showEditor(kind, id) {
 function rowsEditor(fields, items, cols) {
   const list = el("div", { class: "rows" });
   const add = (item = {}) => {
-    const inputs = fields.map((f) => input(item[f.key] ?? "", { placeholder: f.label, "data-key": f.key, "aria-label": f.label }));
+    const inputs = fields.map((f) => f.options
+      ? el("select", { "data-key": f.key, "aria-label": f.label },
+          ...f.options.map(([v, t]) => el("option", { value: v, selected: String(item[f.key] ?? "") === v ? "" : undefined }, t)))
+      : input(item[f.key] ?? "", { placeholder: f.label, "data-key": f.key, "aria-label": f.label }));
     const row = el("div", { class: "row" }, ...inputs,
       el("div", { class: "tools" },
         btn("↑", () => row.previousElementSibling && list.insertBefore(row, row.previousElementSibling), "small"),
@@ -268,8 +271,8 @@ function rowsEditor(fields, items, cols) {
   const wrap = el("div", { class: "rows" }, list, el("div", {}, btn("+ 추가", () => { add(); dirty = true; }, "small")));
   wrap.value = () =>
     $$(".row", list)
-      .map((r) => Object.fromEntries($$("input", r).map((i) => [i.dataset.key, i.value.trim()])))
-      .filter((o) => Object.values(o).some(Boolean));
+      .map((r) => Object.fromEntries($$("[data-key]", r).map((i) => [i.dataset.key, i.value.trim()])))
+      .filter((o) => fields.some((f) => !f.options && o[f.key]));
   return wrap;
 }
 
@@ -323,7 +326,8 @@ async function showSite() {
   };
   const stats = rowsEditor([{ key: "value", label: "값" }, { key: "label", label: "이름" }], s.stats || [], "120px 1fr");
   const contact = rowsEditor([{ key: "label", label: "이름" }, { key: "url", label: "주소 (https:// 또는 mailto:)" }], s.contact || [], "160px 1fr");
-  const history = rowsEditor([{ key: "date", label: "YYYY.MM" }, { key: "title", label: "제목" }, { key: "desc", label: "설명" }], s.history || [], "110px 1fr 1fr");
+  const history = rowsEditor([{ key: "date", label: "YYYY.MM" }, { key: "title", label: "제목" }, { key: "desc", label: "설명" },
+    { key: "place", label: "순위 (메달)", options: [["", "순위 없음"], ["1", "🥇 1등"], ["2", "🥈 2등"], ["3", "🥉 3등"]] }], s.history || [], "110px 1fr 1fr 120px");
   const members = membersEditor(s.members || []);
 
   const save = guard(async () => {

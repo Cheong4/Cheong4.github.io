@@ -105,6 +105,20 @@ test("입력 검증: 잘못된 slug, javascript: 주소 거부", async () => {
   assert.equal((await req(admin, "PUT", "/api/admin/site", site)).status, 400);
 });
 
+test("연혁 순위(place): 1·2·3 만 저장, 공개 data.json 에 그대로 나간다", async () => {
+  const { as, base } = setup();
+  const admin = as("boss@team.test");
+  const site = (await req(admin, "GET", "/api/admin/site")).json.site;
+  site.history.push({ date: "2026.11", title: "Medal CTF", desc: "", place: "4" });
+  assert.equal((await req(admin, "PUT", "/api/admin/site", site)).status, 400);
+  site.history.at(-1).place = "2";
+  site.history.push({ date: "2026.11", title: "No medal", desc: "", place: "" });
+  assert.equal((await req(admin, "PUT", "/api/admin/site", site)).status, 200);
+  const pub = (await req(base, "GET", "/data.json")).json.history;
+  assert.equal(pub.find((h) => h.title === "Medal CTF").place, 2);
+  assert.equal("place" in pub.find((h) => h.title === "No medal"), false);
+});
+
 test("같은 slug 중복 거부", async () => {
   const { as } = setup();
   const env = as("a@team.test");

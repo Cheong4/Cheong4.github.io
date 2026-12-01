@@ -50,6 +50,7 @@ h2{font-size:22px;margin-bottom:22px;color:#fff}
 .log time{color:var(--accent2);font-size:13px}
 .log h3{font-size:16px;color:#fff}
 .log p{color:var(--muted);font-size:14px}
+.log .medal{margin-right:6px}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;transition:.2s}

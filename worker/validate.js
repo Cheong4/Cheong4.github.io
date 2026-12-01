@@ -102,7 +102,14 @@ export function validateSite(input) {
     obj(h, `연혁 ${i + 1}`);
     const date = line(h.date, `연혁 ${i + 1} 날짜`, 20);
     if (date && !/^\d{4}(\.\d{1,2})?$/.test(date)) fail(`연혁 ${i + 1} 날짜: YYYY.MM 형식으로 적어 주세요`);
-    return { date, title: line(h.title, `연혁 ${i + 1} 제목`, 200, { required: true }), desc: line(h.desc, `연혁 ${i + 1} 설명`, 300) };
+    const out = { date, title: line(h.title, `연혁 ${i + 1} 제목`, 200, { required: true }), desc: line(h.desc, `연혁 ${i + 1} 설명`, 300) };
+    // place: 1·2·3 이면 공개 화면에서 제목 앞에 메달 표시. 비우면 표시 없음.
+    const place = h.place === undefined || h.place === null ? "" : String(h.place).trim();
+    if (place) {
+      if (!/^[123]$/.test(place)) fail(`연혁 ${i + 1} 순위: 1, 2, 3 중 하나이거나 비워 두세요`);
+      out.place = Number(place);
+    }
+    return out;
   });
   const members = list(input.members, "멤버", 100).map((m, i) => {
     obj(m, `멤버 ${i + 1}`);
