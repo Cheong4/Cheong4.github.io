@@ -15,7 +15,7 @@ fetch("data.json")
   .catch((e) => {
     document.body.insertAdjacentHTML(
       "afterbegin",
-      `<pre style="color:#ff6b6b;padding:20px">data.json 을 불러오지 못했습니다.\n로컬에서는 'python -m http.server' 로 실행하세요.\n${esc(e.message)}</pre>`
+      `<pre class="loaderr">data.json 을 불러오지 못했습니다.\n로컬에서는 'python -m http.server' 로 실행하세요.\n${esc(e.message)}</pre>`
     );
   });
 
@@ -198,9 +198,16 @@ function historyHTML(items, key) {
       html += `<li class="year-head">${h.year ?? "날짜 미정"}</li>`;
       prev = h.year;
     }
-    html += `<li><time>${esc(h.date)}</time><h3>${esc(h.title)}</h3><p>${esc(h.desc)}</p></li>`;
+    html += `<li><time>${esc(h.date)}</time><h3>${medal(h.place)}${esc(h.title)}</h3><p>${esc(h.desc)}</p></li>`;
   });
   return html;
+}
+
+// 연혁의 place 가 1·2·3 이면 제목 앞에 메달을 붙입니다.
+const MEDALS = { 1: "🥇", 2: "🥈", 3: "🥉" };
+function medal(place) {
+  const p = Number(place);
+  return MEDALS[p] ? `<span class="medal" role="img" aria-label="${p}등">${MEDALS[p]}</span>` : "";
 }
 
 function typeWriter(text, el, i = 0) {

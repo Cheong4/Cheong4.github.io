@@ -1,0 +1,21 @@
+# Worker 정적 파일로 올리지 않을 것 (gitignore 문법)
+.git
+.github
+.wrangler
+node_modules
+worker
+migrations
+scripts
+seed
+test
+tools
+package.json
+package-lock.json
+wrangler.jsonc
+.dev.vars*
+.gitignore
+.assetsignore
+.gitattributes
+*.md
+!posts/*.md
+!news/*.md

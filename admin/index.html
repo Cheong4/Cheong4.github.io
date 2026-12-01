@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · CheongA</title>
+<link rel="stylesheet" href="/style.css?v=10">
+<link rel="stylesheet" href="/admin/admin.css?v=2">
+</head>
+<body data-page="admin">
+<div class="scanlines"></div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="prompt" href="/admin/" title="CheongA admin">CheongA@admin:~#</a>
+    <nav id="anav">
+      <a href="#blog" data-view="blog">./blog</a>
+      <a href="#news" data-view="news">./news</a>
+      <a href="#site" data-view="site" data-admin hidden>./site</a>
+      <a href="#team" data-view="team" data-admin hidden>./team</a>
+      <a href="#log" data-view="log" data-admin hidden>./log</a>
+      <a href="/" class="ext">사이트 보기 ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap page">
+  <p class="muted small" id="whoami">로그인 확인 중...</p>
+  <div id="view"><p class="none">loading...</p></div>
+</main>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="/posts.js?v=6"></script>
+<script src="/admin/admin.js?v=2"></script>
+</body>
+</html>
