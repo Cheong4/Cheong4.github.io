@@ -16,8 +16,12 @@ function inline(s) {
     return "\u0000" + (codes.length - 1) + "\u0000";
   });
   s = esc(s);
+  // ![설명](주소) : 주소가 .mp4 / .webm 이면 동영상, 아니면 이미지
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, a, u) =>
-    isSafeUrl(u) ? `<img src="${u}" alt="${a}" loading="lazy">` : a
+    !isSafeUrl(u) ? a
+      : /\.(mp4|webm)(?:[?#]|$)/i.test(u)
+      ? `<video src="${u}" controls preload="metadata" playsinline title="${a}">${a || "동영상"} <a href="${u}">(파일 열기)</a></video>`
+      : `<img src="${u}" alt="${a}" loading="lazy">`
   );
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) =>
     isSafeUrl(u) ? `<a href="${u}" target="_blank" rel="noopener">${t}</a>` : t

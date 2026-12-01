@@ -114,6 +114,7 @@ a.stat:hover{border-color:var(--accent)}
 .prose code{background:#0b0f14;border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:.9em}
 .prose pre code{background:none;border:0;padding:0;font-size:inherit}
 .prose img{max-width:100%;border-radius:8px;border:1px solid var(--line)}
+.prose video{display:block;width:100%;max-height:70vh;border-radius:8px;border:1px solid var(--line);background:#000}
 .prose hr{border:0;border-top:1px dashed var(--line);margin:28px 0}
 .prose .tbl{overflow-x:auto;margin-bottom:18px}
 .prose table{border-collapse:collapse;font-size:14px}

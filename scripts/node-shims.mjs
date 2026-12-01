@@ -50,14 +50,27 @@ export function makeR2(dir) {
   mkdirSync(dir, { recursive: true });
   const path = (key) => join(dir, key.replace(/\//g, "__"));
   return {
-    async put(key, buf, opts = {}) {
+    async put(key, data, opts = {}) {
+      const buf = data instanceof ReadableStream ? await new Response(data).arrayBuffer() : data;
       writeFileSync(path(key), Buffer.from(buf));
       writeFileSync(path(key) + ".meta", JSON.stringify(opts.httpMetadata || {}));
     },
-    async get(key) {
+    async head(key) {
       if (!existsSync(path(key))) return null;
-      const body = readFileSync(path(key));
-      return { body, httpMetadata: JSON.parse(readFileSync(path(key) + ".meta", "utf8")), httpEtag: `"${body.length}"` };
+      return { size: readFileSync(path(key)).length };
+    },
+    // R2 처럼 { range: Headers } 를 받으면 Range 헤더 구간만 돌려주고, 범위를 벗어나면 예외를 던진다.
+    async get(key, opts = {}) {
+      if (!existsSync(path(key))) return null;
+      const all = readFileSync(path(key));
+      const meta = { httpMetadata: JSON.parse(readFileSync(path(key) + ".meta", "utf8")), httpEtag: `"${all.length}"`, size: all.length };
+      const m = opts.range && /^bytes=(\d*)-(\d*)$/.exec(opts.range.get("range") || "");
+      if (!m || (m[1] === "" && m[2] === "")) return { ...meta, body: all };
+      let start, end;
+      if (m[1] === "") { start = Math.max(0, all.length - Number(m[2])); end = all.length - 1; }
+      else { start = Number(m[1]); end = m[2] === "" ? all.length - 1 : Math.min(Number(m[2]), all.length - 1); }
+      if (start >= all.length || start > end) throw new Error("range not satisfiable");
+      return { ...meta, body: all.subarray(start, end + 1), range: { offset: start, length: end - start + 1 } };
     },
   };
 }

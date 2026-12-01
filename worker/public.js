@@ -70,21 +70,38 @@ for (const [dir, kind] of [["posts", "blog"], ["news", "news"]]) {
 }
 
 // 업로드한 이미지 (R2)
-const UPLOAD_KEY = /^\d{4}\/[a-f0-9]{32}\.(webp|png|jpg)$/;
+const UPLOAD_KEY = /^\d{4}\/[a-f0-9]{32}\.(webp|png|jpg|mp4|webm)$/;
 pub.get("/uploads/*", async (c) => {
   const key = c.req.path.slice("/uploads/".length);
   if (!UPLOAD_KEY.test(key)) return c.text("Not found", 404);
-  const obj = await c.env.UPLOADS.get(key);
+  const headers = {
+    "cache-control": "public, max-age=31536000, immutable",
+    "content-disposition": "inline",
+    "content-security-policy": "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+    "accept-ranges": "bytes",
+  };
+  // 동영상 탐색(건너뛰기)을 위해 Range 요청이면 해당 구간만 206 으로 돌려준다.
+  const ranged = /^bytes=\d*-\d*$/.test(c.req.header("range") || "");
+  let obj;
+  try {
+    obj = await c.env.UPLOADS.get(key, ranged ? { range: c.req.raw.headers } : undefined);
+  } catch {
+    const meta = await c.env.UPLOADS.head(key);
+    if (!meta) return c.text("Not found", 404);
+    return new Response(null, { status: 416, headers: { ...headers, "content-range": `bytes */${meta.size}` } });
+  }
   if (!obj) return c.text("Not found", 404);
-  return new Response(obj.body, {
-    headers: {
-      "content-type": obj.httpMetadata?.contentType || "application/octet-stream",
-      "cache-control": "public, max-age=31536000, immutable",
-      "content-disposition": "inline",
-      "content-security-policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
-      etag: obj.httpEtag,
-    },
-  });
+  headers["content-type"] = obj.httpMetadata?.contentType || "application/octet-stream";
+  headers.etag = obj.httpEtag;
+  if (ranged && obj.range) {
+    const offset = obj.range.offset ?? (obj.range.suffix !== undefined ? obj.size - obj.range.suffix : 0);
+    const length = obj.range.length ?? obj.size - offset;
+    headers["content-range"] = `bytes ${offset}-${offset + length - 1}/${obj.size}`;
+    headers["content-length"] = String(length);
+    return new Response(obj.body, { status: 206, headers });
+  }
+  headers["content-length"] = String(obj.size);
+  return new Response(obj.body, { headers });
 });
 
 export default pub;

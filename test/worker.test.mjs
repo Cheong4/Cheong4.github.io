@@ -152,7 +152,9 @@ test("업로드: 이미지가 아니면 거부, 이미지는 안전한 헤더로
   const { as, base } = setup();
   const env = as("a@team.test");
   const up = (body, type) =>
-    worker.fetch(new Request("http://localhost/api/admin/uploads", { method: "POST", headers: { "x-requested-with": "cheonga-admin", "content-type": type }, body }), env, ctx);
+    worker.fetch(new Request("http://localhost/api/admin/uploads", {
+      method: "POST", headers: { "x-requested-with": "cheonga-admin", "content-type": type, "content-length": String(Buffer.byteLength(body)) }, body,
+    }), env, ctx);
   assert.equal((await up("<svg onload=alert(1)>", "image/png")).status, 400);
   const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
   const res = await up(png, "image/png");
@@ -163,6 +165,54 @@ test("업로드: 이미지가 아니면 거부, 이미지는 안전한 헤더로
   assert.equal(got.headers.get("content-type"), "image/png");
   assert.match(got.headers.get("content-security-policy"), /sandbox/);
   assert.equal((await req(base, "GET", "/uploads/../../etc/passwd")).status, 404);
+});
+
+test("동영상 업로드: MP4·WebM 허용, 이미지 브랜드·초과 크기 거부, 구간(Range) 재생 지원", async () => {
+  const { as, base } = setup();
+  const env = as("a@team.test");
+  const up = (body, headers = {}) =>
+    worker.fetch(new Request("http://localhost/api/admin/uploads", {
+      method: "POST", headers: { "x-requested-with": "cheonga-admin", "content-type": "video/mp4", "content-length": String(body.length), ...headers }, body,
+    }), env, ctx);
+  const mp4 = Buffer.concat([Buffer.from("000000206674797069736f6d", "hex"), Buffer.alloc(1000, 7)]); // ....ftypisom
+  const res = await up(mp4);
+  assert.equal(res.status, 201);
+  const { url, type } = await res.json();
+  assert.match(url, /^\/uploads\/\d{4}\/[a-f0-9]{32}\.mp4$/);
+  assert.equal(type, "video/mp4");
+
+  const full = await worker.fetch(new Request("http://localhost" + url), base, ctx);
+  assert.equal(full.status, 200);
+  assert.equal(full.headers.get("content-type"), "video/mp4");
+  assert.equal(full.headers.get("accept-ranges"), "bytes");
+  assert.equal((await full.arrayBuffer()).byteLength, mp4.length);
+
+  const part = await worker.fetch(new Request("http://localhost" + url, { headers: { range: "bytes=100-199" } }), base, ctx);
+  assert.equal(part.status, 206);
+  assert.equal(part.headers.get("content-range"), `bytes 100-199/${mp4.length}`);
+  assert.equal((await part.arrayBuffer()).byteLength, 100);
+  const tail = await worker.fetch(new Request("http://localhost" + url, { headers: { range: "bytes=-10" } }), base, ctx);
+  assert.equal(tail.headers.get("content-range"), `bytes ${mp4.length - 10}-${mp4.length - 1}/${mp4.length}`);
+  const bad = await worker.fetch(new Request("http://localhost" + url, { headers: { range: "bytes=99999-" } }), base, ctx);
+  assert.equal(bad.status, 416);
+
+  const webm = Buffer.concat([Buffer.from("1a45dfa3", "hex"), Buffer.alloc(100)]);
+  assert.match((await (await up(webm)).json()).url, /\.webm$/);
+  const heic = Buffer.concat([Buffer.from("000000186674797068656963", "hex"), Buffer.alloc(100)]); // ....ftypheic
+  assert.equal((await up(heic)).status, 400);
+  // 이미지인데 5MB 를 넘는다고 알려 오면 거부
+  const png = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(100)]);
+  assert.equal((await up(png, { "content-length": String(6 * 1024 * 1024) })).status, 400);
+  // 90MB 초과 동영상은 본문을 읽기 전에 거부
+  assert.equal((await up(mp4, { "content-length": String(91 * 1024 * 1024) })).status, 400);
+});
+
+test("마크다운: .mp4/.webm 은 동영상, 그 외는 이미지로 표시", () => {
+  const src = readFileSync(join(ROOT, "posts.js"), "utf8");
+  const md = new Function("document", src + "\nreturn md;")({ querySelector: () => null, body: { dataset: {} } });
+  assert.match(md("![데모](/uploads/2026/" + "a".repeat(32) + ".mp4)"), /<video src="\/uploads\/2026\/a{32}\.mp4" controls/);
+  assert.match(md("![그림](/uploads/2026/" + "a".repeat(32) + ".webp)"), /<img src=/);
+  assert.doesNotMatch(md("![x](javascript:alert(1).mp4)"), /<video|<img/);
 });
 
 test("정적 파일: 소스 코드·설정은 노출되지 않는다", async () => {

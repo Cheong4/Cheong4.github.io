@@ -172,32 +172,84 @@ api.delete("/users/:email", async (c) => {
   return c.json({ ok: true });
 });
 
-/* ---------- 이미지 업로드 ---------- */
-// 브라우저에서 다시 그려(재인코딩) EXIF 를 지운 뒤 올린다. 서버는 파일 시그니처로 형식을 다시 확인한다.
+/* ---------- 이미지·동영상 업로드 ---------- */
+// 이미지는 브라우저에서 다시 그려(재인코딩) EXIF 를 지운 뒤 올린다.
+// 동영상(MP4·WebM)은 그대로 올리되, 메모리에 다 담지 않고 R2 로 흘려 보낸다 (Worker 메모리 128MB).
+// 서버는 앞부분 바이트(파일 시그니처)로 형식을 다시 확인한다.
 
-function sniffImage(buf) {
-  const b = new Uint8Array(buf.slice(0, 12));
-  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return ["png", "image/png"];
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ["jpg", "image/jpeg"];
+const MAX_VIDEO = 90 * 1024 * 1024; // Cloudflare 무료 플랜 요청 본문 한도(100MB) 안쪽
+
+// 반환: [확장자, content-type, 최대 크기]
+function sniffUpload(b) {
   const ascii = (s, e) => String.fromCharCode(...b.slice(s, e));
-  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return ["webp", "image/webp"];
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return ["png", "image/png", MAX_UPLOAD];
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ["jpg", "image/jpeg", MAX_UPLOAD];
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return ["webp", "image/webp", MAX_UPLOAD];
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return ["webm", "video/webm", MAX_VIDEO];
+  // MP4·MOV: 4번째 바이트부터 'ftyp'. HEIC·AVIF 같은 이미지 브랜드는 제외.
+  if (ascii(4, 8) === "ftyp" && !/^(heic|heix|hevc|heim|heis|mif1|msf1|avif|avis)$/.test(ascii(8, 12))) return ["mp4", "video/mp4", MAX_VIDEO];
   return null;
 }
 
+const TOO_BIG = "파일이 너무 큽니다 (이미지 5MB, 동영상 90MB 이하)";
+
 api.post("/uploads", async (c) => {
   const len = Number(c.req.header("content-length") || 0);
-  if (len > MAX_UPLOAD) throw new BadInput("5MB 이하 이미지만 올릴 수 있습니다");
-  const buf = await c.req.arrayBuffer();
-  if (!buf.byteLength || buf.byteLength > MAX_UPLOAD) throw new BadInput("5MB 이하 이미지만 올릴 수 있습니다");
-  const kind = sniffImage(buf);
-  if (!kind) throw new BadInput("PNG, JPEG, WebP 이미지만 올릴 수 있습니다");
+  if (!Number.isInteger(len) || len <= 0 || !c.req.raw.body) throw new BadInput("파일이 비어 있습니다");
+  if (len > MAX_VIDEO) throw new BadInput(TOO_BIG);
+
+  // 앞부분 16바이트 이상을 읽어 형식을 확인한다.
+  const reader = c.req.raw.body.getReader();
+  const head = [];
+  let got = 0;
+  while (got < 16) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    head.push(value);
+    got += value.byteLength;
+  }
+  const first = new Uint8Array(got);
+  head.reduce((at, part) => (first.set(part, at), at + part.byteLength), 0);
+  const kind = sniffUpload(first);
+  if (!kind) {
+    await reader.cancel().catch(() => {});
+    throw new BadInput("PNG, JPEG, WebP 이미지나 MP4, WebM 동영상만 올릴 수 있습니다");
+  }
+  if (len > kind[2]) {
+    await reader.cancel().catch(() => {});
+    throw new BadInput(TOO_BIG);
+  }
+
+  // 읽은 앞부분 + 나머지를 길이가 고정된 스트림으로 R2 에 넣는다.
+  // FixedLengthStream 은 실제 길이가 content-length 와 다르면 실패하므로 한도를 넘겨 보낼 수 없다.
+  const { readable, writable } = typeof FixedLengthStream === "function" ? new FixedLengthStream(len) : new TransformStream();
+  const pump = (async () => {
+    const w = writable.getWriter();
+    try {
+      await w.write(first);
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        await w.write(value);
+      }
+      await w.close();
+    } catch (e) {
+      await w.abort(e).catch(() => {});
+      throw e;
+    }
+  })();
+
   const rand = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("");
   const key = `${new Date().getUTCFullYear()}/${rand}.${kind[0]}`;
-  await c.env.UPLOADS.put(key, buf, { httpMetadata: { contentType: kind[1] } });
+  try {
+    await Promise.all([c.env.UPLOADS.put(key, readable, { httpMetadata: { contentType: kind[1] } }), pump]);
+  } catch {
+    throw new BadInput("업로드가 중간에 끊겼거나 파일 크기가 맞지 않습니다. 다시 시도해 주세요");
+  }
   await c.env.DB.prepare("INSERT INTO uploads (key, content_type, size, owner_email) VALUES (?, ?, ?, ?)")
-    .bind(key, kind[1], buf.byteLength, c.get("user").email).run();
-  await audit(c, "upload", key, `${buf.byteLength} bytes`);
-  return c.json({ url: `/uploads/${key}` }, 201);
+    .bind(key, kind[1], len, c.get("user").email).run();
+  await audit(c, "upload", key, `${len} bytes`);
+  return c.json({ url: `/uploads/${key}`, type: kind[1] }, 201);
 });
 
 /* ---------- 작업 기록 : 관리자 ---------- */

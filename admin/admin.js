@@ -72,9 +72,9 @@ window.addEventListener("beforeunload", (e) => {
 });
 
 /* ---------- 이미지: 브라우저에서 다시 그려 EXIF 등을 지우고 올린다 ---------- */
-function pickFile() {
+function pickFile(accept = "image/png,image/jpeg,image/webp,image/gif") {
   return new Promise((resolve) => {
-    const f = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
+    const f = el("input", { type: "file", accept });
     f.addEventListener("change", () => resolve(f.files[0] || null));
     f.click();
   });
@@ -101,6 +101,34 @@ async function uploadImage() {
   const { url } = await call("POST", "/uploads", undefined, await reencode(file));
   toast("이미지를 올렸습니다");
   return url;
+}
+
+/* ---------- 동영상: MP4·WebM 을 그대로 올린다 (진행률 표시를 위해 XHR 사용) ---------- */
+const MAX_VIDEO = 90 * 1024 * 1024;
+
+async function uploadVideo() {
+  const file = await pickFile("video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov");
+  if (!file) return null;
+  if (!/\.(mp4|webm|mov)$/i.test(file.name) && !/^video\/(mp4|webm|quicktime)$/.test(file.type)) throw new Error("MP4, WebM 동영상만 올릴 수 있습니다");
+  if (file.size > MAX_VIDEO) throw new Error(`동영상이 너무 큽니다 (${(file.size / 1048576).toFixed(0)}MB, 90MB 이하)`);
+  if (!confirm("동영상은 이미지와 달리 촬영 위치·기기 정보 같은 메타데이터가 지워지지 않고 그대로 공개됩니다.\n화면 녹화처럼 위치 정보가 없는 영상인지 확인하셨나요?")) return null;
+  const data = await new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", API + "/uploads");
+    x.setRequestHeader("X-Requested-With", "cheonga-admin");
+    x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    x.upload.onprogress = (e) => e.lengthComputable && toast(`동영상 올리는 중... ${Math.floor((e.loaded / e.total) * 100)}%`);
+    x.onload = () => {
+      let d = {};
+      try { d = JSON.parse(x.responseText); } catch {}
+      x.status >= 200 && x.status < 300 ? resolve(d) : reject(new Error(d.error || `HTTP ${x.status}`));
+    };
+    x.onerror = () => reject(new Error("서버에 연결하지 못했습니다. 로그인이 만료되었다면 새로고침하세요."));
+    toast("동영상 올리는 중... 0%");
+    x.send(file);
+  });
+  toast("동영상을 올렸습니다");
+  return data.url;
 }
 
 /* ---------- 라우팅 ---------- */
@@ -202,17 +230,23 @@ async function showEditor(kind, id) {
     toast("삭제했습니다");
     location.hash = `#${kind}`;
   });
-  const addImage = guard(async () => {
-    const url = await uploadImage();
-    if (!url) return;
+  // 커서 위치에 ![설명](주소) 를 넣고 '설명' 부분을 선택해 둔다.
+  const insertMedia = (label, url) => {
     const t = f.body;
     const s = t.selectionStart ?? t.value.length;
-    const snippet = `![이미지 설명](${url})`;
-    t.value = t.value.slice(0, s) + snippet + t.value.slice(t.selectionEnd ?? s);
+    t.value = t.value.slice(0, s) + `![${label}](${url})` + t.value.slice(t.selectionEnd ?? s);
     t.focus();
-    t.setSelectionRange(s + 2, s + 9);
+    t.setSelectionRange(s + 2, s + 2 + label.length);
     dirty = true;
     draw();
+  };
+  const addImage = guard(async () => {
+    const url = await uploadImage();
+    if (url) insertMedia("이미지 설명", url);
+  });
+  const addVideo = guard(async () => {
+    const url = await uploadVideo();
+    if (url) insertMedia("동영상 설명", url);
   });
   f.body.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (!ro) save(); }
@@ -238,7 +272,8 @@ async function showEditor(kind, id) {
       field("요약 (목록에 보이는 한 줄)", f.summary),
       el("label", { class: "check" }, f.draft, "임시 저장 (공개 목록에 안 보임)"),
       el("div", { class: "bar" }, el("span", { class: "muted small" }, "본문 (마크다운) · Ctrl+S 저장"), el("span", { class: "grow" }),
-        ro ? null : btn("이미지 올리기", addImage, "small")),
+        ro ? null : btn("이미지 올리기", addImage, "small"),
+        ro ? null : btn("동영상 올리기", addVideo, "small")),
       el("div", { class: "editor" }, f.body, preview),
       el("div", { class: "actions" },
         ro ? null : btn(isNew ? "만들기" : "저장", save, "primary"),
