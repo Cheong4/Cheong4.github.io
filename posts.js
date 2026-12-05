@@ -41,26 +41,31 @@ function youtube(u, label) {
 }
 
 function inline(s) {
-  const codes = [];
-  s = s.replace(/`([^`]+)`/g, (_, c) => {
-    codes.push(c);
-    return "\u0000" + (codes.length - 1) + "\u0000";
-  });
+  // 만들어 낸 HTML(코드·미디어·링크)은 자리표시(\0번호\0)로 빼 두었다가 마지막에 되돌린다.
+  // 그래야 뒤따르는 링크·강조 정규식이 이미 만든 태그 속(속성값 등)을 건드리지 않는다.
+  const keep = [];
+  const hold = (h) => "\u0000" + (keep.push(h) - 1) + "\u0000";
+  const emph = (t) => t
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+  s = String(s).replace(/\u0000/g, "");
+  s = s.replace(/`([^`]+)`/g, (_, c) => hold(`<code>${esc(c)}</code>`));
   s = esc(s);
   // ![설명](주소) : 유튜브 주소면 유튜브 재생기, .mp4 / .webm 이면 동영상, 아니면 이미지
-  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, a, u) =>
+  // 설명에는 [ ] 나 다른 자리표시가 들어갈 수 없다 (겹친 ![![..](..)](..) 가 속성값을 깨뜨리지 않게).
+  s = s.replace(/!\[([^[\]\u0000]*)\]\(([^)\s]+)\)/g, (_, a, u) =>
     !isSafeUrl(u) ? a
-      : youtube(u) ? youtube(u, a)
+      : hold(youtube(u) ? youtube(u, a)
       : /\.(mp4|webm)(?:[?#]|$)/i.test(u)
       ? `<video src="${u}" controls preload="metadata" playsinline title="${a}">${a || "동영상"} <a href="${u}">(파일 열기)</a></video>`
-      : `<img src="${u}" alt="${a}" loading="lazy">`
+      : `<img src="${u}" alt="${a}" loading="lazy">`)
   );
-  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) =>
-    isSafeUrl(u) ? `<a href="${u}" target="_blank" rel="noopener">${t}</a>` : t
+  // [글자](주소) : 글자 안에는 이미지 자리표시가 올 수 있다 ([![설명](이미지)](링크) = 누르는 이미지)
+  s = s.replace(/\[([^[\]]+)\]\(([^)\s]+)\)/g, (_, t, u) =>
+    isSafeUrl(u) ? hold(`<a href="${u}" target="_blank" rel="noopener">${emph(t)}</a>`) : t
   );
-  s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
-  s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[Number(i)])}</code>`);
+  s = emph(s);
+  while (/\u0000\d+\u0000/.test(s)) s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[Number(i)]);
   return s;
 }
 

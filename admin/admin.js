@@ -230,11 +230,26 @@ async function showEditor(kind, id) {
     toast("삭제했습니다");
     location.hash = `#${kind}`;
   });
-  // 커서 위치에 ![설명](주소) 를 넣고 '설명' 부분을 선택해 둔다.
+  // 커서 뒤에 ![설명](주소) 를 한 문단으로 넣고 '설명' 부분을 선택해 둔다.
+  // 선택된 글자를 덮어쓰지 않는다: 방금 넣은 미디어의 '설명'이 선택된 채로 다른 미디어를 넣으면
+  // ![![유튜브](주소)](이미지) 처럼 겹쳐 들어가 앞의 이미지가 사라지기 때문이다.
+  // 커서가 이미 있는 ![..](..) 안에 있으면 그 뒤로 옮긴다.
   const insertMedia = (label, url) => {
     const t = f.body;
-    const s = t.selectionStart ?? t.value.length;
-    t.value = t.value.slice(0, s) + `![${label}](${url})` + t.value.slice(t.selectionEnd ?? s);
+    const v = t.value;
+    let s = t.selectionEnd ?? v.length;
+    const ls = v.lastIndexOf("\n", s - 1) + 1;
+    const le = v.indexOf("\n", s);
+    for (const m of v.slice(ls, le < 0 ? v.length : le).matchAll(/!\[[^\]\n]*\]\([^)\s]*\)/g)) {
+      const a = ls + m.index;
+      if (s > a && s < a + m[0].length) { s = a + m[0].length; break; }
+    }
+    const before = v.slice(0, s);
+    const after = v.slice(s);
+    const pre = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+    const post = !after || after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
+    t.value = before + pre + `![${label}](${url})` + post + after;
+    s += pre.length;
     t.focus();
     t.setSelectionRange(s + 2, s + 2 + label.length);
     dirty = true;
