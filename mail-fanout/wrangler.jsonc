@@ -1,0 +1,11 @@
+// 공용 메일 주소(all@cheong4.com) 전체 전달용 Email Worker.
+// 배포: npx wrangler deploy -c mail-fanout/wrangler.jsonc
+// 받는 사람 목록: npx wrangler secret put FANOUT_TO -c mail-fanout/wrangler.jsonc
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "cheong4-mail-fanout",
+  "main": "index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "observability": { "enabled": true }
+}

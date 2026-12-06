@@ -4,6 +4,7 @@
 .wrangler
 node_modules
 worker
+mail-fanout
 migrations
 scripts
 seed
