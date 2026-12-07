@@ -144,7 +144,7 @@
       "bio": "",
       "skills": [
         "Pwnable",
-        "Crypto"
+        "AI"
       ],
       "photo": "images/member.png",
       "links": {}
@@ -179,6 +179,18 @@
       "skills": [
         "Web",
         "OSINT"
+      ],
+      "photo": "images/member.png",
+      "links": {}
+    },
+    {
+      "name": "Chaegeonoh / flowizy",
+      "role": "Member",
+      "bio": "",
+      "skills": [
+        "Web",
+        "Web3",
+        "AI"
       ],
       "photo": "images/member.png",
       "links": {}
